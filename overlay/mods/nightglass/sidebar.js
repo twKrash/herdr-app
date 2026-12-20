@@ -1,7 +1,8 @@
 // nightglass: the sidebar (expanded and rail), its New popup and the rail's spaces popup.
 import { div, image } from "gpui-kit";
-import { h_flex, v_flex } from "gpui-base";
-import { run, openOverlay, closeOverlay, setAgentOrder, props, spaces, focused, shared, setShared, knownAgents, window, settings, layout, panes } from "herdr";
+import { h_flex, v_flex, Popover } from "gpui-base";
+import { currentStats, STATS_KEY, card } from "./stats-row.js";
+import { run, openOverlay, closeOverlay, setAgentOrder, theme, props, spaces, focused, shared, setShared, knownAgents, window, settings, layout, panes } from "herdr";
 import { C, M, MONO, CLEAR, alpha, mix, nearBlack, darkOf, lightOf, revealMotion, dur, ico, prog, mark, level, stop, nodePx, findNode,
   anchorBelow, anchorRight, setPressed, getPressed, bindingOf, machineColor, machineGlyph, COLORS_KEY,
   shownPalette, paletteSwatches, pickOf, over } from "./lib.js";
@@ -354,17 +355,26 @@ function statsBlock(view, m, head) {
       .child(div().h(4).rounded(2).w(`${Math.max(2, Math.min(100, pct))}%`).bg(level(pct, C.fg))))
     // A fixed text column, so every bar gets exactly the same length.
     .child(div().w(STAT_TEXT_W).flex_none().text_right().whitespace_nowrap().truncate().font_family(MONO).text_size(10.5).text_color(C.fg).child(text));
-  return v_flex().id("tn-stats").w_full().flex_none().gap(10).opacity(m.offline ? 0.6 : 1)
+  // Power Tools' machine-stats, when its collector runs (a headless block in the layout): its figures (GPU, macOS, Windows) and a click for its detail card.
+  const ps = currentStats(shared(STATS_KEY), m.key === LOCAL ? "" : m.name);
+  const pct = (v) => (v == null ? "–" : `${Math.round(v)}%`);
+  const block = v_flex().id("tn-stats").w_full().flex_none().gap(10).opacity(m.offline ? 0.6 : 1)
     .when(head, el => el.child(h_flex().w_full().h(14).gap(6).items_center()
       .child(machineIcon(m, 12, C.muted))
       .child(div().flex_1().min_w(0).truncate().text_size(12).font_semibold().text_color(C.fg).child(m.name))
       .child(div().flex_none().font_family(MONO).text_size(10.5).text_color(m.offline ? C.amber : C.muted).child(metaText(view, m)))))
-    .when(!!data, el => el
+    .when(!!ps, el => el.children([["CPU", ps.cpu], ["GPU", ps.gpu], ["Memory", ps.ram], ["Disk", ps.disk]].filter(([, v]) => v != null).map(([l, v]) => bar(l, v, pct(v)))))
+    .when(!ps && !!data, el => el
       .child(bar("CPU", data.cpu ?? 0, `${data.cpu == null ? "–" : `${data.cpu}%`} · ${data.cores}c`)) // cpu null: /proc/stat unreadable (Android)
       .child(bar("Memory", data.memPct, data.memText))
       .child(bar("Disk", diskUsed(data), diskFreeText(data))))
-    .when(!data, el => el.child(div().font_family(MONO).text_size(10.5).text_color(C.muted)
+    .when(!ps && !data, el => el.child(div().font_family(MONO).text_size(10.5).text_color(C.muted)
       .child(st?.fail ? "stats unavailable" : "reading…")));
+  // Controlled: a press on the trigger or outside it arrives in on_open_change (the same pattern as Power Tools' Issues menu).
+  return !ps ? block : Popover.new(`tn-stats-card-${m.key}`).anchor("bottom_left").w_full().flex_none()
+    .open(view.statsCard === m.key).on_open_change((open, cx) => { view.statsCard = open ? m.key : null; cx.notify(); })
+    .trigger(block.cursor_pointer())
+    .content(card(ps, theme(), { title: m.key === LOCAL ? "This computer" : m.name, local: m.key === LOCAL, mod: "machine-stats", namesHidden: false }));
 }
 
 const hairline = () => div().w_full().h(1).flex_none().bg(C.rim);
@@ -467,14 +477,38 @@ function panelBtns(w, h, compact) {
     return h_flex().id(`tn-panel-${id}`).h(h).min_w(w).px(extra && !compact ? 7 : 0).gap(5).flex_none().justify_center().items_center().rounded(9)
       .bg(on ? C.raised : CLEAR).cursor_pointer().hover(s => s.bg(on ? C.raisedHi : C.raised)).tooltip(compact && extra ? `${label} ${extra}` : label)
       .on_mouse_down("left", stop)
-      .on_click(() => {
-        if (on) run("layout.hide", { id: "panel" });
-        else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
-      })
+      .on_click(() => togglePanel(id))
       .child(ico(icon, 13, on ? C.fg : C.muted))
       .when(!!extra && !compact, el => el.child(div().font_family(MONO).text_size(10.5).text_color(C.amber).child(extra)));
   };
-  return [btn("files", "Files", "file"), btn("changes", "Changes", "changes", changes > 0 ? `+${changes}` : "")];
+  return (body.children ?? []).filter(c => !c.hidden).map(({ id }) => {
+    const [label, icon] = PANELS[id] ?? [id, "file"];
+    return btn(id, label, icon, id === "changes" && changes > 0 ? `+${changes}` : "");
+  });
+}
+// Show panel `id`, or hide the column when it is the one shown. Used by the dock buttons and by the nightglass.toggle-<id> keys.
+export function togglePanel(id) {
+  const root = layout(), panel = findNode(root, "panel"), body = findNode(root, "panel-body");
+  if (!panel || !body?.children?.some(c => c.id === id && !c.hidden)) return;
+  if (!panel.hidden && body.active === id) run("layout.hide", { id: "panel" });
+  else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
+}
+// The File Editor mod's pane in the focused tab (Power Tools): one dock button toggles it. Shown once main.js has found the mod.
+const PANELS = { files: ["Files", "file"], changes: ["Changes", "changes"], search: ["Search", "search"], issues: ["Issues", "check-circle"], database: ["Database", "database"] };
+const editorPane = () => panes().find(p => p.tab === focused()?.tab && p.mod === "file-editor");
+export function toggleEditor() {
+  const tab = focused()?.tab, here = panes().filter(p => p.tab === tab), editor = editorPane();
+  if (editor) return here.length > 1 ? run("pane.close", { pane: editor.pane }) : undefined; // closing the tab's only pane would close the tab
+  const beside = here.find(p => p.focused) ?? here[0];
+  if (beside) run("pane.split", { pane: beside.pane, direction: "right", mod: "file-editor", props: { tab } });
+}
+function editorBtns(w, h) {
+  if (!shared("nightglass.editor")) return [];
+  const on = !!editorPane();
+  return [h_flex().id("tn-editor").h(h).min_w(w).flex_none().justify_center().items_center().rounded(9)
+    .bg(on ? C.raised : CLEAR).cursor_pointer().hover(s => s.bg(on ? C.raisedHi : C.raised)).tooltip("Editor")
+    .on_mouse_down("left", stop).on_click(toggleEditor)
+    .child(ico("square-pen", 13, on ? C.fg : C.muted))];
 }
 // The settings icon button (its key in the tooltip), beside the toggle.
 const settingsBtn = () => {
@@ -485,7 +519,7 @@ const settingsBtn = () => {
 const settingsRow = () => h_flex().id("tn-dockrow").w_full().h(28).flex_none().gap(2).items_center()
   .child(toggleBtn(true)).child(settingsBtn())
   .child(div().flex_1().min_w(0).h(1))
-  .children(panelBtns(28, 28));
+  .children([...editorBtns(28, 28), ...panelBtns(28, 28)]);
 // A press that no control takes drags the window (the layout's window_drag on the sidebar block): any empty part of the
 // sidebar, as the title row. Every control stops its own left press (`.on_mouse_down("left", stop)`), so pressing a row,
 // tile, capsule or button never moves the window. (The window buttons are the title row's, strip.js renderTitlebar.)
@@ -649,7 +683,7 @@ function rail(base, view, snap) {
           .when(!!m.light, el => el.child(light(m, 4, 4))))))
     )
     .child((v_flex().w_full().flex_none().items_center().gap(4))
-      .children(panelBtns(36, 32, true))
+      .children([...editorBtns(36, 32), ...panelBtns(36, 32, true)])
       .child(btn("tn-settings", bindingOf("app.settings") ? `Settings (${bindingOf("app.settings")})` : "Settings", () => run("app.settings"), ico("settings", 15, C.muted)))
       // the toggle is last, in a row with the full sidebar's 10 px padding: it sits where it does in the dock
       .child(h_flex().w_full().flex_none().pl(10).child(toggleBtn(false))));

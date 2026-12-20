@@ -1,0 +1,7 @@
+{
+  "global": {
+    "alt-shift-e": "nightglass.toggle-editor",
+    "alt-shift-g": "nightglass.toggle-git",
+    "alt-shift-i": "nightglass.toggle-issues"
+  }
+}

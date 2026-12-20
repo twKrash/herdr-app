@@ -1,0 +1,41 @@
+--- main.js
++++ main.js
+@@ -356,6 +356,29 @@
+     for (const side of this.sides) if (previews.binary(this.doc(side)?.kind)) this.refreshPreview(this.doc(side), cx);
+   }
+ 
++  // herdr-app: a plain-text file asked for on this computer opens in nvim (this tab's nvim takes it as `:drop`, else a new terminal pane
++  // in this one's place). Markdown, csv, svg, html, images and documents keep their preview here. Resolves to whether it took the request.
++  async nvim(o) {
++    if (o.on || previews.format(o.path) !== null) return false;
++    const me = panes().find(p => p.mod === MOD && p.tab === this.tab);
++    if (!me) return false;
++    const sock = `/tmp/herdr-nvim-${this.tab}.sock`, q = s => `'${String(s).replaceAll("'", "''")}'`;
++    const old = panes().find(p => p.tab === this.tab && p.program?.key === "nvim");
++    if (old) {
++      const expr = `execute([${q("drop ")} . fnameescape(${q(o.path)}), ${q(o.select?.line ? `normal! ${Number(o.select.line)}G` : "")}])`;
++      try {
++        if ((await exec("sh", ["-c", 'exec nvim --server "$1" --remote-expr "$2"', "sh", sock, expr], { timeout: 5000 })).code === 0) {
++          run("pane.focus", { pane: old.pane });
++          return true;
++        }
++      } catch {}
++    }
++    // The socket is stale after nvim quit; the wrapper clears it so this nvim can listen on it again.
++    run("pane.split", { pane: me.pane, direction: "right", argv: ["sh", "-c", 'rm -f "$1"; s=$1; shift; exec nvim --listen "$s" "$@"', "sh", sock, ...(o.select?.line ? [`+${o.select.line}`] : []), o.path] });
++    if (!this.docs.length) run("pane.close", { pane: me.pane });
++    return true;
++  }
++
+   // Opens `path` on the side the keyboard is on: on the other one for `aside` (made for it when
+   // there is none), on `side` when it is given (restore()). One open already is shown where it is.
+   // `kept`: what was unsaved the last time ({ draft, base: the file's text the draft began from }).
+@@ -1447,7 +1470,7 @@
+       cx.spawn(async cx => {
+         await step(cx);
+         if (shared(OPEN)?.at === o.at) setShared(OPEN, null);
+-        if (Date.now() - o.at < FRESH) this.load({ path: o.path, on: o.on ?? null, select: o.select ?? null, temporary: o.temporary === true, aside: o.aside === true, keep: o.keep === true }, cx);
++        if (Date.now() - o.at < FRESH && !(await this.nvim(o))) this.load({ path: o.path, on: o.on ?? null, select: o.select ?? null, temporary: o.temporary === true, aside: o.aside === true, keep: o.keep === true }, cx);
+         cx.notify();
+       });
+     }

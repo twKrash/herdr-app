@@ -108,7 +108,7 @@ export function syncPanel(view, space, panel, body, enabled) {
 export function syncPanels(view) {
   const root = layout();
   const panel = findNode(root, "panel"), body = findNode(root, "panel-body");
-  if (panel && body) syncPanel(view, spaces().find(s => s.active), panel, body, ["files", "changes"]);
+  if (panel && body) syncPanel(view, spaces().find(s => s.active), panel, body, (body.children ?? []).filter(c => !c.hidden).map(c => c.id));
 }
 
 const toolIcon = (tool, size) => image(`icons/${tool === "codex" ? "codex" : "claude"}.svg`).size(size).flex_none();
@@ -155,7 +155,12 @@ export function usageParts(view) {
       .hover(s => s.bg(C.raisedHi))
       .child(toolIcon(g.tool, RING))
       .when(!fit.includes(g), el => el.child(div().flex_1().min_w(0).h(1)))
-      .child(h_flex().flex_none().gap(GAP).items_center().children(g.rows.map(ringOf)))));
+      .child(h_flex().flex_none().gap(GAP).items_center().children(g.rows.map(ringOf)))))
+    // Power Tools' usage dialog (forecasts, projects, Settings), when its mod is installed
+    .when(!!shared("nightglass.usageDialog"), el => el.child(h_flex().id("tn-usage-stats").w(34).h(34).flex_none().justify_center().items_center().rounded(10).bg(C.well)
+      .hover(s => s.bg(C.raisedHi)).cursor_pointer().tooltip("Usage stats and settings").on_mouse_down("left", stop)
+      .on_click((_e, cx) => { cx.stop_propagation(); run("mod.open", { name: "agent-usage" }); })
+      .child(ico("chart", 14, C.muted))));
   if (!openState) return { head, panel: null };
   const bar = (label, pct, reset) => h_flex().w_full().gap(6).items_center().font_family(MONO).text_size(10.5)
     .child(div().w(18).flex_none().text_color(C.muted).child(label))

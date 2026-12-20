@@ -1,0 +1,47 @@
+#!/usr/bin/env node
+// Nightglass's usage rings, read by Herdr Power Tools' collector instead of the Anthropic/ChatGPT endpoints (no token calls, no 429s).
+// Prints the JSON Nightglass's parseUsageJson reads. Install as ~/.local/bin/herdr-usage (the mod prefers it to nightglass-usage).
+// --online lets the Codex CLI ask ChatGPT for the current limits (its official app-server call); without it Codex shows only its last session's reading.
+// Claude needs Power Tools' statusline helper in ~/.claude/settings.json (FOR-AGENTS.md); Codex is read from its session files.
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+const homes = [process.env.HERDR_APP_HOME, join(homedir(), ".config/herdr-app")];
+// shortcut: Windows app with WSL looks under /mnt/c/Users/*; set HERDR_APP_HOME for any other layout.
+try { for (const u of readdirSync("/mnt/c/Users")) homes.push(`/mnt/c/Users/${u}/.config/herdr-app`); } catch {}
+const collect = homes.filter(Boolean).map((h) => join(h, "mods/agent-usage/collect.mjs")).find(existsSync);
+if (!collect) { console.error("herdr-usage: Power Tools' agent-usage mod not found (set HERDR_APP_HOME)"); process.exit(1); }
+
+const state = join(homedir(), ".local/state/herdr-app-usage"); // not Power Tools' own state folder, so the two never race
+const online = process.argv.includes("--online") ? ["--codex-quota-network"] : [];
+const out = JSON.parse(execFileSync("node", [collect, "--state", state, "--no-devcontainers", "--no-copilot", "--no-opencode", "--no-agy", ...online],
+  { encoding: "utf8", maxBuffer: 1 << 28, timeout: 50000 }));
+
+const now = Date.now(), STALE_MS = 10 * 60_000;
+const sec = (ms) => (ms ? Math.round(ms / 1000) : null);
+function account(tool, label, src, claudeSetUp) {
+  const acc = { tool, label, plan: src?.plan ?? "", error: null, saved_at: null, limits: [] };
+  const wins = [["5-hour", src?.fiveHour], ["Weekly", src?.week]];
+  for (const [name, w] of wins) if (w && w.resets > now) acc.limits.push({ name, percent: w.pct, resets_at: sec(w.resets) }); // a window already over is no reading
+  if (!acc.limits.length) acc.error = src ? "no current reading" : claudeSetUp ? "no statusline reading yet" : null;
+  else if (now - src.at > STALE_MS) acc.saved_at = sec(src.at); // Nightglass shows "saved Nm" for it
+  return acc;
+}
+const accounts = [];
+// With --online, Claude without a statusline reading falls back to the Nightglass script (the Claude Code /usage endpoint, with its own cache and
+// 429 backoff). shortcut: needs ~/.local/bin/nightglass-usage (tools/usage in herdr-nightglass); without it the ring just shows no reading.
+function httpClaude() {
+  try {
+    const o = JSON.parse(execFileSync(join(homedir(), ".local/bin/nightglass-usage"), ["--json"], { encoding: "utf8", timeout: 50000 }));
+    return o.accounts.find((a) => a.tool === "claude" && a.limits?.length) ?? null;
+  } catch { return null; }
+}
+if (out.claudeInstalled || out.limits.claude) {
+  const c = account("claude", "Claude", out.limits.claude, true);
+  accounts.push(c.limits.length || !online.length ? c : httpClaude() ?? c);
+}
+const cx = out.limits.codex, on = out.limits.codexOnline; // the online reading, when there is one, beats the last session's
+if (cx || on) accounts.push(account("codex", "Codex", { plan: cx?.plan, ...(on ?? { at: cx.at, fiveHour: cx.primary, week: cx.secondary }) }));
+console.log(JSON.stringify({ fetched_at: sec(now), accounts }));

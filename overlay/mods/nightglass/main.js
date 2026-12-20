@@ -12,8 +12,8 @@
 //   newmenu, agentmenu, spaces          popups opened by the roles above
 // Data comes from Herdr's live state; see data.js. Colors and icons: lib.js.
 import { View, div } from "gpui-kit";
-import { props, exec, hc, run, shared, setShared, settings, panes, spaces, terminals, focused, machines, layout } from "herdr";
-import { renderSidebar, renderNewMenu, renderAgentMenu, renderSpacesPopup, renderColorsPopup, loadAgents, prefetchAgents } from "./sidebar.js";
+import { props, exec, hc, run, shared, setShared, settings, panes, spaces, terminals, focused, machines, layout, readTextFile, appHome, nextCommand, checking } from "herdr";
+import { renderSidebar, renderNewMenu, renderAgentMenu, renderSpacesPopup, renderColorsPopup, loadAgents, prefetchAgents, togglePanel, toggleEditor } from "./sidebar.js";
 import { pollChanges, pollUsage, usageMachine } from "./header.js";
 import { renderPane, renderTitlebar, renderEmpty, EMPTY_KEY } from "./strip.js";
 import { renderBoard, boardShown, boardEnabled, showTerminals } from "./board.js";
@@ -61,6 +61,17 @@ export default class Nightglass extends View {
     if (POPUPS.includes(role)) startEnter(this, cx);
     if (role === "sidebar") {
       adoptThemes("nightglass"); // once per layout: the two-theme set's names (lib.js)
+      // Power Tools' File Editor, if installed: shows the dock's Editor button. Keys: nightglass.toggle-<editor|files|changes|search|issues|database>.
+      if (!checking()) cx.spawn(async cx => {
+        const there = (m) => readTextFile(`${appHome()}/mods/${m}/mod.json`).then(t => t != null, () => false);
+        const has = await there("file-editor");
+        if (has !== !!shared("nightglass.editor")) { setShared("nightglass.editor", has); cx.notify(); }
+        setShared("nightglass.usageDialog", await there("agent-usage"));
+        for (;;) {
+          const m = /^toggle-(.+)$/.exec(String(await nextCommand()));
+          if (m?.[1] === "editor") { if (has) toggleEditor(); } else if (m) togglePanel(m[1] === "git" ? "changes" : m[1]);
+        }
+      });
       restoreZoom();
       this.pollStats(cx, true);
       cx.timer.every(3000, live((cx, back) => this.pollStats(cx, back)));
