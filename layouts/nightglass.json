@@ -1,0 +1,250 @@
+{
+  "id": "root",
+  "options": {
+    "fade": {
+      "kind": "choice",
+      "label": "Fade other panes",
+      "description": "How much the panes you are not in dim.",
+      "default": "light",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Off"
+        },
+        {
+          "value": "light",
+          "label": "Light"
+        },
+        {
+          "value": "strong",
+          "label": "Strong"
+        }
+      ],
+      "set": {
+        "off": {
+          "main": {
+            "content": {
+              "pane": {
+                "veil": 0
+              }
+            }
+          }
+        },
+        "light": {
+          "main": {
+            "content": {
+              "pane": {
+                "veil": 0.25
+              }
+            }
+          }
+        },
+        "strong": {
+          "main": {
+            "content": {
+              "pane": {
+                "veil": 0.45
+              }
+            }
+          }
+        }
+      }
+    },
+    "board": {
+      "kind": "switch",
+      "label": "Board",
+      "description": "The Board button in the sidebar and the board view.",
+      "default": true
+    }
+  },
+  "type": "row",
+  "children": [
+    {
+      "id": "wall",
+      "type": "row",
+      "children": [
+        {
+          "id": "sidebar",
+          "type": "block",
+          "content": {
+            "mod": "nightglass",
+            "props": {
+              "role": "sidebar",
+              "usage": true
+            }
+          },
+          "size": {
+            "px": 264
+          },
+          "min": 56,
+          "max": 480,
+          "window_drag": true
+        },
+        {
+          "id": "work",
+          "type": "column",
+          "children": [
+            {
+              "id": "titlebar",
+              "type": "block",
+              "content": {
+                "mod": "nightglass",
+                "props": {
+                  "role": "titlebar"
+                }
+              },
+              "size": {
+                "px": 36
+              },
+              "window_drag": true
+            },
+            {
+              "id": "work-body",
+              "type": "row",
+              "children": [
+                {
+                  "id": "main-stack",
+                  "type": "stack",
+                  "children": [
+                    {
+                      "id": "main",
+                      "type": "block",
+                      "content": {
+                        "tab": "active",
+                        "pane": {
+                          "header": {
+                            "content": {
+                              "mod": "nightglass",
+                              "props": {
+                                "role": "pane"
+                              }
+                            },
+                            "reveal": "always",
+                            "height": 36,
+                            "position": "top"
+                          },
+                          "background": "surface",
+                          "shadow": "sm",
+                          "border": {
+                            "width": 1,
+                            "color": "border"
+                          },
+                          "focus": {
+                            "width": 1,
+                            "color": "muted"
+                          },
+                          "veil": 0.25,
+                          "radius": 16,
+                          "gap": 12,
+                          "lone": true
+                        }
+                      }
+                    },
+                    {
+                      "id": "empty",
+                      "type": "block",
+                      "content": {
+                        "mod": "nightglass",
+                        "props": {
+                          "role": "empty"
+                        }
+                      }
+                    },
+                    {
+                      "id": "board",
+                      "type": "block",
+                      "content": {
+                        "mod": "nightglass",
+                        "props": {
+                          "role": "board"
+                        }
+                      }
+                    }
+                  ],
+                  "active": "main"
+                },
+                {
+                  "id": "panel",
+                  "type": "column",
+                  "children": [
+                    {
+                      "id": "panel-body",
+                      "type": "stack",
+                      "children": [
+                        {
+                          "id": "files",
+                          "type": "block",
+                          "content": {
+                            "mod": "files",
+                            "props": {
+                              "bare": true
+                            }
+                          }
+                        },
+                        {
+                          "id": "changes",
+                          "type": "block",
+                          "content": {
+                            "mod": "changes",
+                            "props": {
+                              "bare": true
+                            }
+                          }
+                        }
+                      ],
+                      "active": "files",
+                      "background": "surface",
+                      "border": {
+                        "width": 1,
+                        "color": "border"
+                      },
+                      "radius": 16,
+                      "shadow": "sm"
+                    }
+                  ],
+                  "size": {
+                    "px": 368
+                  },
+                  "min": 280,
+                  "max": 900,
+                  "hidden": true
+                }
+              ],
+              "gap": 12
+            }
+          ],
+          "gap": 12,
+          "resizable": false
+        }
+      ],
+      "background": "canvas",
+      "padding": 12,
+      "gap": 12
+    }
+  ],
+  "title": "Nightglass",
+  "background": "canvas",
+  "theme": {
+    "light": "nightglass-light",
+    "dark": "nightglass"
+  },
+  "font": "JetBrains Mono",
+  "font_size": 13,
+  "font_weight": 400,
+  "ui_font": "Inter",
+  "terminal_padding": [
+    14,
+    22
+  ],
+  "terminal_opacity": 0.8199999928474426,
+  "titlebar": "none",
+  "traffic_lights": [
+    20,
+    22
+  ],
+  "preview": "layouts/nightglass.svg",
+  "link_handlers": [
+    "editor-links"
+  ],
+  "toast": "nightglass-toast"
+}
