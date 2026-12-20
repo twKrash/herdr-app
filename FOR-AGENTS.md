@@ -17,3 +17,19 @@ steps below inside WSL (Settings → "wsl" names the distro) so `/mnt/c/Users/<y
    `"statusLine": {"type": "command", "command": "node ~/.local/bin/claude-statusline.mjs -- <your current statusLine command>"}`
    (use absolute paths). Optional: without it, or when its reading is over 10 minutes old, Claude's ring uses `~/.local/bin/nightglass-usage` (HTTP, install it from herdr-nightglass `tools/usage/`). Ask the person first: it edits their Claude settings. The ring fills after the next Claude reply.
    Codex needs nothing (`herdr-usage --online` asks the Codex CLI for current limits; remove `--online` from `USAGE_CMD` in `data.js` to stay offline).
+
+## Databases panel (optional)
+
+The dock's Databases button needs Power Tools' `herdr-db` helper on the PATH of the machine the app runs terminals on. It needs Go 1.24+ to build:
+`(cd <powertools>/packages/database-explorer/helper && go build -o ~/.local/bin/herdr-db .)`. Without it the panel opens but cannot connect.
+
+`herdr-db` keeps connection passwords in the Linux Secret Service. On WSL (no desktop session) connecting fails with
+"org.freedesktop.secrets was not provided" until `gnome-keyring` is installed (`sudo apt install gnome-keyring`: ask the person) and its default keyring
+exists and is unlocked ("failed to unlock correct collection" otherwise). Create and unlock it with an empty password, once per WSL boot:
+
+```sh
+pkill -x gnome-keyring-d; printf '\n' | gnome-keyring-daemon --unlock --components=secrets
+```
+
+An empty password lets any process of that user read the saved passwords: tell the person. To check, `herdr-db new` gives a request file;
+write `{"action":"save","sql":"pw","conn":{"secret":"test"}}` into it, run `herdr-db <file>`, and expect `"Error":""`, then repeat with `"action":"forget"`.
