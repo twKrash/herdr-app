@@ -15,5 +15,5 @@ steps below inside WSL (Settings → "wsl" names the distro) so `/mnt/c/Users/<y
 6. **Usage rings, Claude.** Power Tools reads Claude's limits from a cache that Claude Code's statusline helper writes. Copy the helper
    (`cp <home>/mods/agent-usage/claude-statusline.mjs ~/.local/bin/`) and wrap your statusline in `~/.claude/settings.json`:
    `"statusLine": {"type": "command", "command": "node ~/.local/bin/claude-statusline.mjs -- <your current statusLine command>"}`
-   (use absolute paths). Optional: without it Claude's ring uses `~/.local/bin/nightglass-usage` (HTTP, install it from herdr-nightglass `tools/usage/`). Ask the person first: it edits their Claude settings. The ring fills after the next Claude reply.
+   (use absolute paths). Optional: without it, or when its reading is over 10 minutes old, Claude's ring uses `~/.local/bin/nightglass-usage` (HTTP, install it from herdr-nightglass `tools/usage/`). Ask the person first: it edits their Claude settings. The ring fills after the next Claude reply.
    Codex needs nothing (`herdr-usage --online` asks the Codex CLI for current limits; remove `--online` from `USAGE_CMD` in `data.js` to stay offline).

@@ -30,7 +30,7 @@ function account(tool, label, src, claudeSetUp) {
   return acc;
 }
 const accounts = [];
-// With --online, Claude without a statusline reading falls back to the Nightglass script (the Claude Code /usage endpoint, with its own cache and
+// With --online, Claude without a fresh statusline reading (none, or older than STALE_MS: Pi over claude-bridge never runs Claude Code's statusline) falls back to the Nightglass script (the Claude Code /usage endpoint, with its own cache and
 // 429 backoff). shortcut: needs ~/.local/bin/nightglass-usage (tools/usage in herdr-nightglass); without it the ring just shows no reading.
 function httpClaude() {
   try {
@@ -40,7 +40,7 @@ function httpClaude() {
 }
 if (out.claudeInstalled || out.limits.claude) {
   const c = account("claude", "Claude", out.limits.claude, true);
-  accounts.push(c.limits.length || !online.length ? c : httpClaude() ?? c);
+  accounts.push(online.length && (!c.limits.length || c.saved_at) ? httpClaude() ?? c : c);
 }
 const cx = out.limits.codex, on = out.limits.codexOnline; // the online reading, when there is one, beats the last session's
 if (cx || on) accounts.push(account("codex", "Codex", { plan: cx?.plan, ...(on ?? { at: cx.at, fiveHour: cx.primary, week: cx.secondary }) }));

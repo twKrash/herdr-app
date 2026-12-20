@@ -218,7 +218,6 @@
                         {
                           "id": "database",
                           "type": "block",
-                          "hidden": true,
                           "content": {
                             "mod": "database-explorer"
                           }
